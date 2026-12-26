@@ -1,0 +1,6 @@
+@import "./theme.css";
+
+body { font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif; }
+
+/* Thin, quiet scrollbar (never hidden), no extra gutter. */
+html { scrollbar-width: thin; scrollbar-color: hsl(var(--muted-foreground) / 0.35) transparent; }

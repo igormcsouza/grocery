@@ -1,0 +1,107 @@
+<h2 class="sr-only">Lista de compras como checklist: toque nos itens para marcar, adicione itens e salve</h2>
+<style>
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.gl{background:var(--surface-2,Canvas);border:0.5px solid var(--border,ButtonBorder);border-radius:12px;padding:1rem 1.25rem;color:var(--text-primary,CanvasText);font-size:15px}
+.gl *{box-sizing:border-box}
+.gl .hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.gl .hd b{font-size:18px;font-weight:500}.gl .hd span{color:var(--text-secondary,GrayText);font-variant-numeric:tabular-nums}
+.gl .sec{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-secondary,GrayText);margin:14px 0 2px}
+.gl .r{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:8px 0;background:none;border:0;border-bottom:0.5px solid var(--border,ButtonBorder);border-radius:0;text-align:left;cursor:pointer;color:inherit;font:inherit}
+.gl .r:last-of-type{border-bottom:0}
+.gl .b{width:22px;height:22px;flex:none;border:2px solid var(--border-strong,GrayText);border-radius:6px;display:grid;place-items:center;color:transparent;font-size:15px}
+.gl .on .b{background:var(--text-success,AccentColor);border-color:var(--text-success,AccentColor);color:var(--surface-2,Canvas)}
+.gl .on .n{text-decoration:line-through;color:var(--text-secondary,GrayText)}
+.gl .n{flex:1}.gl .n small{color:var(--text-secondary,GrayText);font-size:13px}.gl .p{color:var(--text-secondary,GrayText);font-variant-numeric:tabular-nums;white-space:nowrap}
+.gl .tag{font-size:11px;border:0.5px solid var(--border-strong,GrayText);border-radius:99px;padding:0 7px;margin-left:6px;color:var(--text-secondary,GrayText)}
+.gl .ft{display:flex;justify-content:space-between;gap:12px;border-top:0.5px solid var(--border,ButtonBorder);margin-top:10px;padding-top:12px;font-variant-numeric:tabular-nums}
+.gl .nt{font-size:13px;color:var(--text-secondary,GrayText);margin-top:6px}
+.gl .add{border-top:0.5px solid var(--border,ButtonBorder);margin-top:12px;padding-top:12px}
+.gl .add .g{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:8px}
+.gl .add input,.gl .add select{width:100%}
+.gl .acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.gl .acts button{flex:1}
+.gl .ok{color:var(--text-success,AccentColor);font-size:13px;margin-top:8px}
+@media (max-width:520px){.gl .add .g{grid-template-columns:1fr 1fr}.gl .add .g :first-child{grid-column:1/3}}
+</style>
+<div class="gl" id="gl"></div>
+<script>
+const DATA=/*DATA*/;
+const brl=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const plain=t=>t.replace(/\u00a0/g,' ');
+const num=n=>Number(n).toLocaleString('pt-BR',{maximumFractionDigits:3});
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const items=DATA.sections.flatMap(s=>s.items.map(i=>({id:i.id,name:i.name,q:i.quantity,u:i.unit,sec:s.name,price:i.effective_price,extra:i.extra,c0:i.checked,c:i.checked,isNew:false})));
+let adding=false,sent=false,manual=null;
+const root=document.getElementById('gl');
+function totals(){
+  let full=0,cart=0,miss=0;
+  for(const i of items){
+    if(i.price==null){miss++;continue}
+    const v=Math.round(i.price*i.q);
+    if(!i.extra)full+=v;
+    if(i.c)cart+=v;
+  }
+  return{full,cart,miss};
+}
+function changes(){
+  const ticked=items.filter(i=>!i.isNew&&i.c&&!i.c0),unticked=items.filter(i=>!i.isNew&&!i.c&&i.c0),added=items.filter(i=>i.isNew);
+  return{ticked,unticked,added};
+}
+function message(){
+  const{ticked,unticked,added}=changes();
+  const parts=['Salvar minhas alterações na lista de compras.'];
+  if(ticked.length)parts.push('Marquei: '+ticked.map(i=>i.name).join(', ')+'.');
+  if(unticked.length)parts.push('Desmarquei: '+unticked.map(i=>i.name).join(', ')+'.');
+  if(added.length)parts.push('Adicionar: '+added.map(i=>i.name+' ('+num(i.q)+' '+i.u+(i.price!=null?', '+plain(brl(i.price)):'')+(i.extra?', já no carrinho':'')+')').join(', ')+'.');
+  const check={};ticked.forEach(i=>check[i.id]=true);unticked.forEach(i=>check[i.id]=false);
+  const add=added.map(i=>({name:i.name,quantity:i.q,unit:i.u,extra:i.extra,...(i.price!=null&&{unit_price:i.price})}));
+  parts.push('dados: '+JSON.stringify({check,add}));
+  return parts.join(' ');
+}
+function render(){
+  const t=totals(),done=items.filter(i=>i.c).length,ch=changes(),dirty=ch.ticked.length+ch.unticked.length+ch.added.length>0;
+  root.replaceChildren();
+  const h=document.createElement('div');h.className='hd';h.innerHTML='<b>Lista de compras</b><span>'+done+' de '+items.length+'</span>';root.append(h);
+  if(!items.length){const e=document.createElement('p');e.className='nt';e.textContent='A lista está vazia. Adicione um item abaixo.';root.append(e)}
+  const secs=[...new Set(items.map(i=>i.sec))];
+  for(const s of secs){
+    const d=document.createElement('div');d.className='sec';d.textContent=cap(s);root.append(d);
+    for(const i of items.filter(x=>x.sec===s)){
+      const b=document.createElement('button');b.type='button';b.className='r'+(i.c?' on':'');b.setAttribute('role','checkbox');b.setAttribute('aria-checked',i.c);
+      const price=i.price==null?'sem preço':brl(Math.round(i.price*i.q));
+      b.innerHTML='<span class="b"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style="stroke:currentColor;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round"><path d="M20 6 9 17l-5-5"/></svg></span><span class="n"></span><span class="p"></span>';
+      const n=b.querySelector('.n');n.textContent=cap(i.name);
+      const q=document.createElement('small');q.textContent=', '+num(i.q)+' '+i.u;n.append(q);
+      if(i.extra){const g=document.createElement('span');g.className='tag';g.textContent='extra';n.append(g)}
+      if(i.isNew){const g=document.createElement('span');g.className='tag';g.textContent='novo';n.append(g)}
+      b.querySelector('.p').textContent=price;
+      b.onclick=()=>{i.c=!i.c;sent=false;render()};
+      root.append(b);
+    }
+  }
+  const f=document.createElement('div');f.className='ft';f.innerHTML='<span>No carrinho <b></b></span><span>Estimado <b></b></span>';
+  const bs=f.querySelectorAll('b');bs[0].textContent=brl(t.cart);bs[1].textContent=brl(t.full);root.append(f);
+  if(t.miss){const n=document.createElement('div');n.className='nt';n.textContent=t.miss+(t.miss===1?' item sem preço fora':' itens sem preço fora')+' dos totais';root.append(n)}
+  if(adding){
+    const a=document.createElement('div');a.className='add';
+    a.innerHTML='<div class="g"><input id="gn" placeholder="Nome do item" aria-label="Nome do item" autocomplete="off"><input id="gq" value="1" inputmode="decimal" aria-label="Quantidade"><select id="gu" aria-label="Unidade"><option>un</option><option>kg</option><option>g</option><option>L</option><option>ml</option><option>pacote</option><option>caixa</option></select><input id="gp" placeholder="Preço R$" inputmode="decimal" aria-label="Preço em reais (opcional)"></div><label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px"><input type="checkbox" id="gx"> Já coloquei no carrinho (extra)</label><p class="nt" id="ge" role="alert" style="color:var(--text-danger,CanvasText)"></p><div class="acts"><button type="button" id="gc">Cancelar</button><button type="button" id="gs">Incluir na lista</button></div>';
+    root.append(a);
+    a.querySelector('#gc').onclick=()=>{adding=false;render()};
+    a.querySelector('#gs').onclick=()=>{
+      const name=a.querySelector('#gn').value.trim(),q=parseFloat(a.querySelector('#gq').value.replace(',','.')),raw=a.querySelector('#gp').value.trim(),price=raw?Math.round(parseFloat(raw.replace(',','.'))*100):null,extra=a.querySelector('#gx').checked;
+      const err=!name?'Informe o nome do item.':!(q>0)?'A quantidade deve ser maior que zero.':(raw&&!(price>=0))?'Preço inválido.':'';
+      a.querySelector('#ge').textContent=err;if(err)return;
+      items.push({id:null,name,q,u:a.querySelector('#gu').value,sec:'novos',price,extra,c0:false,c:extra,isNew:true});adding=false;sent=false;render();
+    };
+  }else{
+    const acts=document.createElement('div');acts.className='acts';
+    const add=document.createElement('button');add.type='button';add.textContent='Adicionar item';add.onclick=()=>{adding=true;render()};acts.append(add);
+    const save=document.createElement('button');save.type='button';save.id='gsave';save.textContent=sent?'Enviado':'Salvar alterações';save.disabled=!dirty||sent;
+    save.onclick=()=>{const m=message();sent=true;if(typeof sendPrompt==='function')sendPrompt(m);else manual=m;render()};acts.append(save);root.append(acts);
+    if(!dirty&&!sent){const n=document.createElement('div');n.className='nt';n.textContent='Toque nos itens para marcar. Suas alterações só são gravadas ao salvar.';root.append(n)}
+    if(sent&&manual){const n=document.createElement('div');n.className='nt';n.textContent='Este ambiente não envia mensagens sozinho. Copie e envie esta mensagem no chat:';const pre=document.createElement('pre');pre.id='gmanual';pre.style.cssText='white-space:pre-wrap;word-break:break-word;font-size:13px;margin:6px 0 0';pre.textContent=manual;root.append(n,pre)}
+    else if(sent){const n=document.createElement('div');n.className='ok';n.textContent='Enviei suas alterações para o assistente gravar.';root.append(n)}
+  }
+}
+render();
+</script>

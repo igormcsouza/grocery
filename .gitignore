@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+.coverage
+cdk.out/
+node_modules/
+.env
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/coverage/
+frontend/next-env.d.ts
+frontend/tsconfig.tsbuildinfo
+frontend/test-results/
+frontend/playwright-report/

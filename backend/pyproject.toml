@@ -1,0 +1,36 @@
+[project]
+name = "grocery-backend"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi==0.142.2",
+    "fastmcp==4.1.7",
+    "uvicorn[standard]==0.54.0",
+    "boto3>=1.35",
+    "PyJWT[crypto]>=2.9",
+    "python-multipart",
+    "pydantic-settings>=2.16.3",
+]
+
+[dependency-groups]
+dev = ["pytest", "pytest-cov", "httpx", "ruff", "moto[dynamodb]"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "RET", "PTH"]
+ignore = ["E501", "SIM105", "B008"]  # B008: FastAPI Depends() defaults are the idiom  # the formatter wraps; long literal tables are fine
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["app"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 100
+show_missing = true

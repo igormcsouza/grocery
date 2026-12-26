@@ -1,0 +1,28 @@
+[project]
+name = "grocery-infra"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["aws-cdk-lib>=2.170", "constructs>=10"]
+
+[dependency-groups]
+dev = ["ruff", "pytest", "pytest-cov"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "RET", "PTH"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["."]
+omit = ["tests/*", ".venv/*", "cdk.out/*"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 100
+show_missing = true

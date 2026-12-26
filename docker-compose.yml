@@ -1,0 +1,41 @@
+# One command brings everything up: `docker compose up --build --wait`, then open http://localhost:31850
+# Local sign-in is the dev token (no identity provider, no cloud account). DynamoDB is emulated by moto; the API creates the table on start.
+name: grocery
+
+services:
+  aws:
+    image: motoserver/moto:5.1.4
+    ports: ["${AWS_PORT:-31855}:5000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/moto-api/')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: { context: ./backend }
+    ports: ["${API_PORT:-31851}:8000"]
+    environment:
+      ENV: local
+      TABLE: grocery
+      AWS_ENDPOINT_URL: http://aws:5000
+      AWS_DEFAULT_REGION: sa-east-1
+      AWS_ACCESS_KEY_ID: local
+      AWS_SECRET_ACCESS_KEY: local
+      DEV_KEY_PATH: /tmp/dev-key.pem
+      CORS_ORIGINS: http://localhost:${WEB_PORT:-31850}
+      PUBLIC_URL: http://localhost:${WEB_PORT:-31850}
+      FINANCE_APP_REDIRECT_URI: https://finance.test/grocery/callback # a stand-in: the browser tests intercept it
+    depends_on: { aws: { condition: service_healthy } }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  web:
+    build:
+      context: ./frontend
+      args: { NEXT_PUBLIC_API_BASE: "http://localhost:${API_PORT:-31851}" }
+    ports: ["${WEB_PORT:-31850}:8080"]
+    depends_on: { api: { condition: service_healthy } }
